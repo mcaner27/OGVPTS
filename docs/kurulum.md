@@ -106,7 +106,7 @@ Demo profili olmadan, boş veritabanında ilk **yönetici** hesabını ortam de�
 | `ADMIN_PASSWORD` | en az 8 karakter |
 | `ADMIN_NAME` | (isteğe bağlı) `Bölüm Sekreterliği` |
 
-IntelliJ: *Edit Configurations… → Environment variables*. Uygulama açılırken yönetici yoksa bu hesap oluşturulur; yönetici zaten varsa değişkenler yok sayılır. Diğer kullanıcıları yönetici, arayüzdeki **Kullanıcılar** sayfasından ekler.
+IntelliJ: *Edit Configurations… → Environment variables*. Uygulama açılırken yönetici yoksa bu hesap oluşturulur; yönetici zaten varsa değişkenler yok sayılır. Öğrenciler giriş ekranındaki **Öğrenci olarak kayıt ol** bağlantısından okul e-postalarıyla kendi hesaplarını açabilir; danışman ve yönetici hesaplarını yönetici, arayüzdeki **Kullanıcılar** sayfasından ekler.
 
 ### Kontrol
 
@@ -156,6 +156,8 @@ Ardından **http://localhost:8080** adresi doğrudan arayüzü açar. `src/main/
 | `ogvpts.cors.allowed-origins` (`CORS_ORIGINS`) | `http://localhost:5173` | Arayüzün adresi |
 | `ogvpts.upload-dir` (`UPLOAD_DIR`) | `./uploads` | Teslim dosyalarının klasörü (git'e gönderilmez) |
 | `ogvpts.upload.allowed-extensions` | `pdf,doc,docx,zip,pptx` | İzin verilen dosya türleri |
+| `ogvpts.registration.enabled` (`REGISTRATION_ENABLED`) | `true` | Öğrencilerin kendi kendine kayıt olması; `false` ile kapatılır, hesapları yalnızca yönetici açar |
+| `ogvpts.registration.allowed-domains` (`REGISTRATION_DOMAINS`) | `st.maltepe.edu.tr` | Kayıtta kabul edilen e-posta alan adları, virgülle ayrılır; boş bırakılırsa hepsi |
 | `ogvpts.advisor.max-groups` | `8` | Bir danışmana atanabilecek en fazla grup (FR-10) |
 | `ogvpts.meeting.cancel-min-hours` | `24` | Onaylı görüşmenin en geç kaç saat önce iptal edilebileceği (BR-03) |
 | `ogvpts.mail.enabled` (`MAIL_ENABLED`) | `false` | `true` + `spring.mail.*` ayarlarıyla bildirimler e-posta olarak da gönderilir |

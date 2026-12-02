@@ -19,7 +19,7 @@ Token **8 saat** geçerlidir (`ogvpts.jwt.expiration-hours`). İçinde kullanıc
 
 | Katman | Nerede | Ne kontrol eder |
 |---|---|---|
-| Giriş | `SecurityConfig` | `/api/**` için geçerli token; `/api/admin/**` için `YONETICI` rolü |
+| Giriş | `SecurityConfig` | `/api/**` için geçerli token (giriş, kayıt ve sağlık kontrolü hariç); `/api/admin/**` için `YONETICI` rolü |
 | Rol | Servislerdeki `AccessGuard.requireStudent/requireAdvisor` | İşlemi yapmaya rolü uygun mu? |
 | Kayıt (FR-16) | `AccessGuard.requireMember/requireGroupAdvisor/requireCanView` | Öğrenci yalnızca **kendi grubunun**, danışman yalnızca **sorumlu olduğu grupların** kayıtlarına erişir |
 
@@ -62,6 +62,7 @@ Bütün hatalar aynı yapıda döner ([RFC 9457 Problem Details](https://www.rfc
 |---|---|---|
 | 400 | `VALIDATION` | Zorunlu alan boş, biçim hatalı. Ek alan: `fields` (alan → mesaj) |
 | 400 | `BAD_REQUEST` | Geçersiz istek (ör. geçmiş tarih, izin verilmeyen dosya uzantısı) |
+| 400 | `EMAIL_DOMAIN` | Kayıtta okul dışı e-posta |
 | 401 | `BAD_CREDENTIALS` | E-posta veya şifre yanlış |
 | 401 | — | Token yok, süresi dolmuş veya imzası geçersiz |
 | 403 | `FORBIDDEN` | Rol veya kayıt yetkisi yok (FR-16) |
@@ -73,7 +74,7 @@ Bütün hatalar aynı yapıda döner ([RFC 9457 Problem Details](https://www.rfc
 | 409 | `INVALID_STATUS`, `CANCEL_TOO_LATE`, `NOT_STARTED` | Durum makinesine aykırı geçiş; 24 saatten az kala iptal (BR-03); başlamamış görüşmeyi tamamlama |
 | 409 | `NOT_LATEST`, `ALREADY_REVIEWED`, `TASK_APPROVED` | Eski teslime geri bildirim, ikinci geri bildirim, onaylı göreve yeni teslim |
 | 409 | `ADVISOR_QUOTA_FULL` | Danışman kontenjanı dolu (FR-10); `force: true` ile yine de atanabilir |
-| 409 | `EMAIL_EXISTS`, `LAST_MILESTONE` | E-posta kayıtlı; projenin son aşaması silinemez |
+| 409 | `EMAIL_EXISTS`, `LAST_MILESTONE` | E-posta zaten kayıtlı (kayıt veya kullanıcı ekleme); projenin son aşaması silinemez |
 | 409 | `DB_CONSTRAINT` | Veritabanı kısıtı (UNIQUE/CHECK/tetikleyici) devreye girdi; mesaj Türkçeye çevrilir |
 | 413 | `FILE_TOO_LARGE` | Dosya 20 MB'tan büyük (FR-06, FR-14) |
 
@@ -86,6 +87,8 @@ Rol sütunu: **Ö** öğrenci, **D** danışman, **Y** yönetici, **herkes** gir
 | Yöntem | Yol | Rol | Gövde | Açıklama |
 |---|---|---|---|---|
 | `POST` | `/api/auth/login` | herkes | `{ email, password }` | Giriş; token döner (FR-01) |
+| `POST` | `/api/auth/register` | herkes | `{ fullName, email, password }` | Öğrenci kaydı (FR-01). Rol her zaman `OGRENCI`; yalnızca izin verilen okul e-postaları (varsayılan `@st.maltepe.edu.tr`); şifre 8–72 karakter. `201` ve girişteki gibi token döner |
+| `GET` | `/api/auth/registration-info` | herkes | | `{ enabled, allowedDomains }`: kayıt açık mı, hangi alan adları kabul ediliyor |
 | `GET` | `/api/auth/me` | Ö D Y | | Oturumdaki kullanıcı, grubu ve danışmanı |
 | `PUT` | `/api/auth/password` | Ö D Y | `{ currentPassword, newPassword }` | Şifre değiştir (en az 8 karakter) |
 | `POST` | `/api/me/data-deletion-request` | Ö D Y | | KVKK veri silme talebi; yöneticilere bildirim gider (NFR-03) |

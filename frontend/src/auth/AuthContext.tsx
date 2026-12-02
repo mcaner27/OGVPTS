@@ -21,6 +21,7 @@ type AuthState = {
   user: Me | null // null → giriş yapılmamış
   loading: boolean // sayfa ilk açıldığında token geçerli mi diye bakarken true
   login: (email: string, password: string) => Promise<Me>
+  register: (fullName: string, email: string, password: string) => Promise<Me>
   logout: () => void
   refresh: () => Promise<void> // ör. öğrenci grup kurunca grup bilgisini tazelemek için
 }
@@ -71,8 +72,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return res.user
   }, [])
 
+  // Kayıt da girişle aynı şekilde biter: sunucu token döner, biz saklayıp kullanıcıyı içeri alırız.
+  const register = useCallback(async (fullName: string, email: string, password: string) => {
+    const res = await authApi.register(fullName, email, password)
+    tokenStore.set(res.token)
+    setUser(res.user)
+    return res.user
+  }, [])
+
   // useMemo: aynı değerler için aynı nesneyi döndür; gereksiz yeniden çizimleri önler.
-  const value = useMemo(() => ({ user, loading, login, logout, refresh }), [user, loading, login, logout, refresh])
+  const value = useMemo(
+    () => ({ user, loading, login, register, logout, refresh }),
+    [user, loading, login, register, logout, refresh],
+  )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

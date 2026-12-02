@@ -23,6 +23,7 @@ import type {
   UserAdminView,
   UserRole,
   UserSummary,
+  RegistrationInfo,
 } from './types'
 
 /** Sorgu parametrelerini (?a=1&b=2) boş olanları atlayarak üretir. */
@@ -38,6 +39,10 @@ function query(params: Record<string, string | number | null | undefined>): stri
 // ---------------------------------------------------------------- giriş / hesap (FR-01)
 export const authApi = {
   login: (email: string, password: string) => api.post<LoginResponse>('/api/auth/login', { email, password }),
+  // Öğrenci kaydı (FR-01): başarılıysa giriş yapılmış gibi token döner
+  register: (fullName: string, email: string, password: string) =>
+    api.post<LoginResponse>('/api/auth/register', { fullName, email, password }),
+  registrationInfo: () => api.get<RegistrationInfo>('/api/auth/registration-info'),
   me: () => api.get<Me>('/api/auth/me'),
   changePassword: (currentPassword: string, newPassword: string) =>
     api.put<void>('/api/auth/password', { currentPassword, newPassword }),

@@ -38,6 +38,12 @@ export type Me = {
   advisorName: string | null
 }
 
+/** Kayıt ekranı için: kayıt açık mı, hangi okul e-postaları kabul ediliyor */
+export type RegistrationInfo = {
+  enabled: boolean
+  allowedDomains: string[]
+}
+
 export type LoginResponse = {
   token: string
   expiresInHours: number

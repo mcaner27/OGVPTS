@@ -4,6 +4,8 @@ import edu.maltepe.ogvpts.dto.AuthDtos.ChangePasswordRequest;
 import edu.maltepe.ogvpts.dto.AuthDtos.LoginRequest;
 import edu.maltepe.ogvpts.dto.AuthDtos.LoginResponse;
 import edu.maltepe.ogvpts.dto.AuthDtos.MeResponse;
+import edu.maltepe.ogvpts.dto.AuthDtos.RegisterRequest;
+import edu.maltepe.ogvpts.dto.AuthDtos.RegistrationInfo;
 import edu.maltepe.ogvpts.security.CurrentUserProvider;
 import edu.maltepe.ogvpts.service.AuthService;
 import edu.maltepe.ogvpts.service.PrivacyService;
@@ -37,6 +39,19 @@ public class AuthController {
     @Operation(summary = "Giriş yap (FR-01)", description = "Başarılıysa JWT ve kullanıcı bilgisi döner.")
     public LoginResponse login(@Valid @RequestBody LoginRequest req) {
         return authService.login(req);
+    }
+
+    @PostMapping("/auth/register")
+    @Operation(summary = "Öğrenci olarak kayıt ol (FR-01)",
+            description = "Yalnızca okul e-postasıyla; rol her zaman öğrenci. Başarılıysa giriş yapılmış gibi JWT döner.")
+    public ResponseEntity<LoginResponse> register(@Valid @RequestBody RegisterRequest req) {
+        return ResponseEntity.status(201).body(authService.register(req));
+    }
+
+    @GetMapping("/auth/registration-info")
+    @Operation(summary = "Kayıt açık mı, hangi e-posta alan adları kabul ediliyor?")
+    public RegistrationInfo registrationInfo() {
+        return authService.registrationInfo();
     }
 
     @GetMapping("/auth/me")
