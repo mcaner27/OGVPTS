@@ -12,6 +12,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import RequireRole from './auth/RequireRole'
 import Layout from './components/Layout'
 import LoginPage from './pages/LoginPage'
+import RegisterPage from './pages/RegisterPage'
 import DashboardPage from './pages/DashboardPage'
 import NotificationsPage from './pages/shared/NotificationsPage'
 import AccountPage from './pages/shared/AccountPage'
@@ -33,6 +34,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/giris" element={<LoginPage />} />
+      <Route path="/kayit" element={<RegisterPage />} />
 
       {/* Buradan sonrası giriş gerektirir */}
       <Route element={<RequireRole />}>

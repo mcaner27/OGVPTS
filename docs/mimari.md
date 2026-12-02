@@ -100,7 +100,7 @@ Danışmanın bir randevu talebini onaylaması (`POST /api/meetings/42/approve`)
 
 | Gereksinim | Nerede |
 |---|---|
-| FR-01 Giriş, profil, şifre | `AuthService`, `SecurityConfig`, `LoginPage.tsx`, `AccountPage.tsx` |
+| FR-01 Giriş, öğrenci kaydı, profil, şifre | `AuthService`, `SecurityConfig`, `LoginPage.tsx`, `RegisterPage.tsx`, `AccountPage.tsx` |
 | FR-02 Randevu talebi | `AvailabilityService.availableForStudent`, `MeetingService.request`, `advisor/SlotsPage.tsx` |
 | FR-03 Onay / red / yeni saat önerisi | `MeetingService.approve/reject/proposeNewTime/acceptProposal/declineProposal` |
 | FR-04 Görüşme notu | `MeetingService.saveNote`, `MeetingsPage.tsx` (not penceresi) |

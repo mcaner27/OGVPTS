@@ -6,7 +6,7 @@ Proje takibi Jira üzerinden yürütülmektedir (proje anahtarı: **OGVPTS**).
 
 ## Kapsam
 
-- Üç kullanıcı rolü: **öğrenci**, **danışman** ve **yönetici** (bölüm sekreterliği)
+- Üç kullanıcı rolü: **öğrenci**, **danışman** ve **yönetici** (bölüm sekreterliği); öğrenciler okul e-postasıyla kendileri kayıt olur, diğer hesapları yönetici açar
 - En fazla iki kişilik proje grupları; proje, aşamalar ve ilerleme takibi; danışman yorumları
 - Danışman müsait saatleri; öğrencinin randevu talebi; danışmanın onay, red veya yeni saat önerisi; görüşme notu
 - Danışmanın gruplara son teslim tarihli görev ataması; sürümlü teslimler; onay veya düzeltme isteği (eski teslim ve geri bildirimler silinmez)

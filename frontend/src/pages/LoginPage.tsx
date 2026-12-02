@@ -7,7 +7,7 @@
  */
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { ApiError } from '../api/client'
 import ErrorAlert from '../components/ErrorAlert'
@@ -91,6 +91,10 @@ export default function LoginPage() {
               Giriş yap
             </button>
           </form>
+
+          <p className="text-center small text-secondary mt-3 mb-0">
+            Hesabın yok mu? <Link to="/kayit">Öğrenci olarak kayıt ol</Link>
+          </p>
 
           {/* import.meta.env.DEV: yalnızca "npm run dev" ile çalışırken true olur; derlenmiş sürümde görünmez */}
           {import.meta.env.DEV && (
