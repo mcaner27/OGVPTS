@@ -16,7 +16,9 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': 'http://localhost:8080',
+      // Backend HTTPS profiliyle çalışıyorsa: OGVPTS_API=https://localhost:8443 npm run dev
+      // secure: false → kendi ürettiğimiz (self-signed) geliştirme sertifikasını kabul et
+      '/api': { target: process.env.OGVPTS_API ?? 'http://localhost:8080', changeOrigin: true, secure: false },
     },
   },
   build: {

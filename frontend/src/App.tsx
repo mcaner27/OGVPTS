@@ -28,6 +28,7 @@ import ProjectsPage from './pages/advisor/ProjectsPage'
 import AssignmentsPage from './pages/admin/AssignmentsPage'
 import UsersPage from './pages/admin/UsersPage'
 import ReportsPage from './pages/admin/ReportsPage'
+import PrivacyAdminPage from './pages/admin/PrivacyAdminPage'
 import NotFoundPage from './pages/NotFoundPage'
 
 export default function App() {
@@ -74,6 +75,7 @@ export default function App() {
             <Route path="eslestirme" element={<AssignmentsPage />} />
             <Route path="kullanicilar" element={<UsersPage />} />
             <Route path="raporlar" element={<ReportsPage />} />
+            <Route path="kvkk" element={<PrivacyAdminPage />} />
           </Route>
 
           <Route path="*" element={<NotFoundPage />} />

@@ -13,7 +13,8 @@ Proje takibi Jira üzerinden yürütülmektedir (proje anahtarı: **OGVPTS**).
 - Uygulama içi bildirimler ve zamanlanmış hatırlatmalar (isteğe bağlı e-posta)
 - Yönetici: kullanıcı yönetimi, grup–danışman eşleştirmesi, dönem raporu (Excel / PDF)
 - Yetkilendirme: öğrenciler yalnızca kendi grubunun, danışmanlar yalnızca sorumlu oldukları grupların kayıtlarına erişir
-- KVKK aydınlatma metni ve veri silme talebi
+- KVKK aydınlatma metni, veri silme talebi ve yöneticinin talebi işleyip hesabı anonimleştirmesi
+- HTTPS profili, gece otomatik veritabanı yedeği, yük testi betiği
 
 ## Veritabanı
 
@@ -25,9 +26,9 @@ Veritabanı Microsoft SQL Server üzerinde kurulur.
 2. `New Query` ile boş bir sorgu penceresi aç.
 3. `ogvpts_schema_sqlserver.sql` dosyasının tamamını yapıştırıp çalıştır (F5).
 
-Betik `OGVPTS` veritabanını oluşturur ve 13 tabloyu kurar:
+Betik `OGVPTS` veritabanını oluşturur ve 15 tabloyu kurar (önceden kurulmuş veritabanına yeni tablolar için `db/002_eksik_gereksinimler.sql`):
 
-`users`, `project_groups`, `group_members`, `projects`, `project_milestones`, `project_comments`, `availability_slots`, `meetings`, `meeting_notes`, `tasks`, `submissions`, `feedback`, `notifications`
+`users`, `project_groups`, `group_members`, `projects`, `project_milestones`, `milestone_files`, `project_comments`, `availability_slots`, `meetings`, `meeting_notes`, `tasks`, `submissions`, `feedback`, `notifications`, `data_deletion_requests`
 
 **Şemaya işlenen iş kuralları:**
 
@@ -55,7 +56,7 @@ src/main/java/edu/maltepe/ogvpts/
 ├── service/                    # iş kuralları, randevu durum makinesi, yetki (AccessGuard)
 ├── storage/                    # teslim dosyalarının saklanması
 ├── repository/                 # her entity için Spring Data JPA repository
-├── model/                      # 13 tablonun JPA entity sınıfları, enum'lar, dönüştürücüler
+├── model/                      # 15 tablonun JPA entity sınıfları, enum'lar, dönüştürücüler
 ├── common/                     # hata yönetimi
 └── config/                     # Swagger, ilk yönetici, demo verisi, sağlık kontrolü
 src/main/resources/application.properties   # ayarlar

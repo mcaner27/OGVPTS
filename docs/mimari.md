@@ -25,7 +25,7 @@ OGVPTS iki parçadan oluşur:
 | Veri aktarımı | `dto/` | İstek/yanıt şekilleri (Java `record`). Entity'ler dışarı açılmaz; şifre özeti gibi alanlar sızmaz |
 | İş / servis | `service/` | İş kuralları (BR-01..04), durum makinesi, bildirim üretimi. `@Transactional` sınırları burada |
 | Yetki | `service/AccessGuard` | Kayıt düzeyinde erişim (FR-16): öğrenci yalnızca kendi grubunu, danışman yalnızca sorumlu olduğu grupları görür |
-| Dosya | `storage/` | Teslim dosyalarını diskte saklar; uzantı ve 20 MB kontrolü (FR-06, FR-14) |
+| Dosya | `storage/` | Aşama ve teslim dosyalarını diskte saklar; uzantı ve 20 MB kontrolü (FR-06, FR-14) |
 | Veri erişimi | `repository/` | Her tablo için bir `JpaRepository`; ihtiyaç olan sorgular JPQL ile açıkça yazıldı |
 | Model | `model/` | Tabloların Java karşılıkları (entity), rol/durum enum'ları ve dönüştürücüler |
 | Ortak | `common/` | `ApiException` ve tüm hataları tek biçime çeviren `GlobalExceptionHandler` |
@@ -58,7 +58,7 @@ src/main/java/edu/maltepe/ogvpts/
 ├── storage/FileStorageService.java
 ├── common/                         # ApiException, GlobalExceptionHandler
 ├── config/                         # OpenApiConfig, SpaWebConfig, AdminBootstrap, DemoDataSeeder, sağlık kontrolü
-├── repository/                     # 13 × JpaRepository
+├── repository/                     # 15 × JpaRepository
 └── model/                          # 13 entity + GroupMemberId; enums/, converter/
 
 frontend/src/                       # ayrıntı: docs/react-rehberi.md
@@ -105,9 +105,9 @@ Danışmanın bir randevu talebini onaylaması (`POST /api/meetings/42/approve`)
 | FR-03 Onay / red / yeni saat önerisi | `MeetingService.approve/reject/proposeNewTime/acceptProposal/declineProposal` |
 | FR-04 Görüşme notu | `MeetingService.saveNote`, `MeetingsPage.tsx` (not penceresi) |
 | FR-05 Proje ve aşamalar | `ProjectService.create`, `MyProjectPage.tsx` |
-| FR-06 İlerleme güncelleme, dosya (20 MB) | `ProjectService.updateMilestoneStatus`, `ProjectView.tsx`; dosya için bkz. sınırlama |
+| FR-06 İlerleme güncelleme, aşamaya dosya (20 MB) | `ProjectService.updateMilestoneStatus/uploadMilestoneFile`, `milestone_files`, `ProjectView.tsx`, `MilestoneFiles.tsx` |
 | FR-07 Danışmanın proje takibi ve yorumu | `ProjectService.listForAdvisor/addComment`, `advisor/ProjectsPage.tsx` |
-| FR-08 Bildirim ve hatırlatmalar | `NotificationService`, `ReminderScheduler`, `NotificationsPage.tsx` |
+| FR-08 Bildirim ve hatırlatmalar | `NotificationService`, `ReminderScheduler`, `NotificationsPage.tsx`; e-posta için SMTP ayarı (bkz. Kurulum) |
 | FR-09 Görüşme geçmişi ve filtre | `MeetingService.list`, `MeetingsPage.tsx` |
 | FR-10 Grup–danışman eşleştirme, kontenjan | `AdminService.assignAdvisor`, `admin/AssignmentsPage.tsx` |
 | FR-11 Raporlar | `ReportService`, `admin/ReportsPage.tsx` |
@@ -119,11 +119,13 @@ Danışmanın bir randevu talebini onaylaması (`POST /api/meetings/42/approve`)
 | BR-03 24 saat iptal kuralı | `MeetingService.cancel` (`ogvpts.meeting.cancel-min-hours`) |
 | BR-04 Not yalnızca görüşmeyi yapan danışmanın | `MeetingService.saveNote` |
 | ROL-01..03 Öğrenci, danışman, yönetici | `SecurityConfig` (`/api/admin/**`), `RequireRole`, rol bazlı menü (`Layout.tsx`) |
-| NFR-02 Şifre güvenliği | BCrypt; şifreler düz metin tutulmaz |
-| NFR-03 KVKK | `PrivacyPage.tsx`, `PrivacyService` (veri silme talebi) |
+| NFR-01 Performans (100 kullanıcı, < 3 sn) | `perf/k6-yuk-testi.js` yük testi (eşikler betikte) |
+| NFR-02 HTTPS, şifre koruma, rol bazlı yetki | `https` profili (`application-https.properties`), BCrypt, `SecurityConfig` + `AccessGuard`; testler: `AccessGuardTest` |
+| NFR-03 KVKK | `PrivacyPage.tsx`, `PrivacyService` (talep, yönetici kararı, anonimleştirme), `admin/PrivacyAdminPage.tsx` |
 | NFR-04 Mobil uyumluluk | Bootstrap ızgarası, daraltılabilir menü, kaydırılabilir tablolar |
+| NFR-05 %99 çalışma süresi | `/api/health/db` izleme adresi; ölçüm canlı sunucuda yapılır (bkz. Kurulum) |
+| NFR-06 Günlük yedek | `DatabaseBackupScheduler` (her gece 02:00, 7 gün dönüşümlü), yönetici "Şimdi yedekle"; geri yükleme adımları Kurulum'da |
 
-**Bilinen sınırlama:** FR-06'daki aşamaya doğrudan dosya ekleme için şemada tablo bulunmuyor; dosyalar görev teslimi olarak yükleniyor. Ayrıntı: [API → Bilinen sınırlama](api.md#bilinen-sınırlama).
 
 ## Teknolojiler
 

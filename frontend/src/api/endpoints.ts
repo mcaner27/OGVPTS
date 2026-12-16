@@ -24,6 +24,7 @@ import type {
   UserRole,
   UserSummary,
   RegistrationInfo,
+  DeletionRequest,
 } from './types'
 
 /** Sorgu parametrelerini (?a=1&b=2) boş olanları atlayarak üretir. */
@@ -46,7 +47,9 @@ export const authApi = {
   me: () => api.get<Me>('/api/auth/me'),
   changePassword: (currentPassword: string, newPassword: string) =>
     api.put<void>('/api/auth/password', { currentPassword, newPassword }),
-  requestDataDeletion: () => api.post<void>('/api/me/data-deletion-request'), // NFR-03 KVKK
+  // NFR-03 KVKK: talep oluştur / son talebimin durumu (yoksa null)
+  requestDataDeletion: () => api.post<DeletionRequest>('/api/me/data-deletion-request'),
+  myDeletionRequest: () => api.get<DeletionRequest | null>('/api/me/data-deletion-request'),
 }
 
 // ---------------------------------------------------------------- gruplar (FR-12)
@@ -73,6 +76,14 @@ export const projectApi = {
     api.patch<Project>(`/api/milestones/${milestoneId}/status`, { status }),
   deleteMilestone: (milestoneId: number) => api.delete<Project>(`/api/milestones/${milestoneId}`),
   comment: (projectId: number, body: string) => api.post<Project>(`/api/projects/${projectId}/comments`, { body }),
+  // FR-06: aşamaya dosya ekleme / indirme / silme
+  uploadMilestoneFile: (milestoneId: number, file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    return api.post<Project>(`/api/milestones/${milestoneId}/files`, form)
+  },
+  downloadMilestoneFile: (fileId: number, fileName: string) => api.download(`/api/milestone-files/${fileId}`, fileName),
+  deleteMilestoneFile: (fileId: number) => api.delete<Project>(`/api/milestone-files/${fileId}`),
 }
 
 // ---------------------------------------------------------------- müsaitlik ve görüşmeler (FR-02/03/04/09)
@@ -137,4 +148,10 @@ export const adminApi = {
   report: (from: string, to: string) => api.get<Report>(`/api/admin/reports${query({ from, to })}`),
   downloadReport: (from: string, to: string) =>
     api.download(`/api/admin/reports/excel${query({ from, to })}`, `ogvpts-rapor-${from}-${to}.xlsx`),
+  // NFR-03: KVKK talepleri; approve=true → kullanıcı anonimleştirilir
+  deletionRequests: () => api.get<DeletionRequest[]>('/api/admin/data-deletion-requests'),
+  processDeletionRequest: (id: number, approve: boolean, note: string) =>
+    api.post<DeletionRequest>(`/api/admin/data-deletion-requests/${id}/process`, { approve, note }),
+  // NFR-06: veritabanı yedeğini hemen al
+  backupNow: () => api.post<{ file: string }>('/api/admin/backup'),
 }

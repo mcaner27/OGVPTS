@@ -1,6 +1,6 @@
 # Veritabanı
 
-Veritabanı **Microsoft SQL Server** üzerinde, `ogvpts_schema_sqlserver.sql` betiğiyle kurulur. Betik `OGVPTS` veritabanını ve 13 tabloyu oluşturur.
+Veritabanı **Microsoft SQL Server** üzerinde, `ogvpts_schema_sqlserver.sql` betiğiyle kurulur. Betik `OGVPTS` veritabanını ve 15 tabloyu oluşturur. Daha önce kurulmuş bir veritabanında yalnızca yeni tabloları eklemek için `db/002_eksik_gereksinimler.sql` göç betiği çalıştırılır.
 
 ![Varlık-İlişki Diyagramı](images/erd.png)
 
@@ -23,7 +23,9 @@ Veritabanı **Microsoft SQL Server** üzerinde, `ogvpts_schema_sqlserver.sql` be
 | Görev, teslim, geri bildirim | `tasks` | `Task` | Danışmanın gruba atadığı görev | FR-13 |
 | | `submissions` | `Submission` | Öğrencinin teslimi (her teslim ayrı sürüm) | FR-14, FR-06 |
 | | `feedback` | `Feedback` | Danışmanın teslime kararı ve yorumu | FR-15 |
+| | `milestone_files` | `MilestoneFile` | Proje aşamasına yüklenen dosyalar (göç 002) | FR-06 |
 | Bildirim | `notifications` | `Notification` | Kullanıcıya giden bildirimler | FR-08 |
+| KVKK | `data_deletion_requests` | `DataDeletionRequest` | Kişisel veri silme talepleri ve yöneticinin kararı (göç 002) | NFR-03 |
 
 ## Durum değerleri
 
@@ -61,6 +63,16 @@ USE OGVPTS;
 CREATE USER ogvpts_app FOR LOGIN ogvpts_app;
 ALTER ROLE db_datareader ADD MEMBER ogvpts_app;
 ALTER ROLE db_datawriter ADD MEMBER ogvpts_app;
+ALTER ROLE db_backupoperator ADD MEMBER ogvpts_app;   -- NFR-06: gece yedeği için
 ```
 
 Şifre yalnızca `src/main/resources/application-local.properties` dosyasında tutulur ve depoya gönderilmez (bkz. [Kurulum](kurulum.md)).
+
+## Göç betikleri
+
+| Betik | Ne ekler | Ne zaman |
+|---|---|---|
+| `ogvpts_schema_sqlserver.sql` | Veritabanı ve tüm tablolar | Sıfırdan kurulumda |
+| `db/002_eksik_gereksinimler.sql` | `milestone_files` (FR-06), `data_deletion_requests` (NFR-03), `ogvpts_app` için yedek alma yetkisi (NFR-06) | Veritabanı 002'den önce kurulduysa bir kez; tekrar çalıştırmak zarar vermez |
+
+Uygulama açılırken bütün tabloları kontrol eder. Göç betiği çalıştırılmamışsa konsolda *"Veritabanı kontrolü başarısız … db/002_eksik_gereksinimler.sql göç betiğini çalıştırın"* yazar.

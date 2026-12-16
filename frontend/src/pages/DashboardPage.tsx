@@ -228,8 +228,13 @@ function AdvisorDashboard() {
 // ------------------------------------------------------------------ yönetici paneli
 function AdminDashboard() {
   const { data, loading, error } = useApi(async () => {
-    const [groups, advisors, users] = await Promise.all([adminApi.groups(), adminApi.advisors(), adminApi.users()])
-    return { groups, advisors, users }
+    const [groups, advisors, users, deletionRequests] = await Promise.all([
+      adminApi.groups(),
+      adminApi.advisors(),
+      adminApi.users(),
+      adminApi.deletionRequests(),
+    ])
+    return { groups, advisors, users, deletionRequests }
   }, [])
 
   if (loading) return <Loading />
@@ -238,6 +243,7 @@ function AdminDashboard() {
   const unassigned = data.groups.filter((g) => !g.advisor)
   const students = data.users.filter((u) => u.role === 'OGRENCI')
   const withoutGroup = students.filter((s) => !s.groupName)
+  const pendingKvkk = data.deletionRequests.filter((r) => r.status === 'BEKLEMEDE').length
 
   return (
     <>
@@ -247,6 +253,12 @@ function AdminDashboard() {
         <StatCard icon="person-badge" label="Danışman" value={data.advisors.length} to="/yonetim/kullanicilar" color="success" />
         <StatCard icon="person" label="Grubu olmayan öğrenci" value={withoutGroup.length} to="/yonetim/kullanicilar" color="warning" />
       </div>
+      {pendingKvkk > 0 && (
+        <Link to="/yonetim/kvkk" className="alert alert-warning d-block text-decoration-none mb-4">
+          <i className="bi bi-shield-exclamation me-1" />
+          {pendingKvkk} KVKK veri silme talebi değerlendirilmeyi bekliyor.
+        </Link>
+      )}
       <div className="card">
         <div className="card-header bg-white fw-semibold">Danışman kontenjanları</div>
         <div className="card-body">

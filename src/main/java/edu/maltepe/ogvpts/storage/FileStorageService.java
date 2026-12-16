@@ -19,11 +19,12 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * Teslim dosyalarını diskte saklar (FR-06, FR-14).
+ * Teslim ve aşama dosyalarını diskte saklar (FR-06, FR-14).
  *
  * Veritabanında yalnızca dosyanın adı, boyutu ve diskteki göreli yolu tutulur;
  * dosyanın kendisi ogvpts.upload-dir klasöründe durur:
  *   uploads/tasks/{görevId}/{rastgele-uuid}-{temizlenmiş-ad}
+ *   uploads/milestones/{aşamaId}/{rastgele-uuid}-{temizlenmiş-ad}
  */
 @Service
 public class FileStorageService {
@@ -46,11 +47,20 @@ public class FileStorageService {
         return allowedExtensions;
     }
 
-    /** Dosyayı doğrular ve kaydeder; veritabanına yazılacak göreli yolu döner. */
+    /** Görev teslim dosyasını doğrular ve kaydeder (FR-14); veritabanına yazılacak göreli yolu döner. */
     public String storeTaskFile(Integer taskId, MultipartFile file) {
+        return store("tasks", taskId, file);
+    }
+
+    /** Proje aşaması dosyasını doğrular ve kaydeder (FR-06): uploads/milestones/{aşamaId}/... */
+    public String storeMilestoneFile(Integer milestoneId, MultipartFile file) {
+        return store("milestones", milestoneId, file);
+    }
+
+    private String store(String folder, Integer ownerId, MultipartFile file) {
         validate(file);
         String safeName = sanitize(file.getOriginalFilename());
-        Path dir = root.resolve("tasks").resolve(String.valueOf(taskId));
+        Path dir = root.resolve(folder).resolve(String.valueOf(ownerId));
         Path target = dir.resolve(UUID.randomUUID() + "-" + safeName).normalize();
         if (!target.startsWith(root)) {
             throw ApiException.badRequest("Geçersiz dosya adı.");
@@ -62,6 +72,19 @@ public class FileStorageService {
             throw new IllegalStateException("Dosya kaydedilemedi", e);
         }
         return root.relativize(target).toString().replace('\\', '/');
+    }
+
+    /** Diskteki dosyayı siler; dosya zaten yoksa sessizce geçer. */
+    public void delete(String relativePath) {
+        Path p = root.resolve(relativePath).normalize();
+        if (!p.startsWith(root)) {
+            return;
+        }
+        try {
+            Files.deleteIfExists(p);
+        } catch (IOException e) {
+            // Kayıt silindi; diskte kalan dosya bir sonraki temizlikte silinebilir.
+        }
     }
 
     public Resource load(String relativePath) {

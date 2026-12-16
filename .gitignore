@@ -376,3 +376,7 @@ uploads/
 
 # React derleme çıktısı (frontend/ içinde npm run build ile üretilir)
 src/main/resources/static/
+
+# NFR-02: yerel HTTPS sertifikası (gizli anahtar içerir)
+*.p12
+*.jks

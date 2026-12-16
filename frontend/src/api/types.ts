@@ -81,11 +81,21 @@ export type AdvisorLoad = {
 }
 
 // ---------------------------------------------------------------- proje
+/** FR-06: aşamaya yüklenmiş dosya */
+export type MilestoneFile = {
+  id: number
+  fileName: string
+  fileSizeKb: number
+  uploadedByName: string
+  uploadedAt: IsoDateTime
+}
+
 export type Milestone = {
   id: number
   title: string
   dueDate: IsoDate
   status: ProjectStatus
+  files: MilestoneFile[]
 }
 
 export type ProjectComment = {
@@ -211,4 +221,20 @@ export type Report = {
   projectStatus: Record<string, number>
   totalMeetings: number
   totalProjects: number
+}
+
+// ---------------------------------------------------------------- KVKK (NFR-03)
+export type DeletionRequestStatus = 'BEKLEMEDE' | 'TAMAMLANDI' | 'REDDEDILDI'
+
+export type DeletionRequest = {
+  id: number
+  userId: number
+  userName: string
+  userEmail: string
+  userRole: UserRole
+  status: DeletionRequestStatus
+  requestedAt: IsoDateTime
+  processedAt: IsoDateTime | null
+  processedByName: string | null
+  adminNote: string | null
 }

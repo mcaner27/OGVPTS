@@ -45,6 +45,8 @@ public class GlobalExceptionHandler {
         CONSTRAINT_MESSAGES.put("ck_feedback_comment", "Düzeltme isteğinde açıklama zorunludur.");
         CONSTRAINT_MESSAGES.put("ck_file_size", "Dosya en fazla 20 MB olabilir.");
         CONSTRAINT_MESSAGES.put("UQ__users", "Bu e-posta adresi zaten kayıtlı.");
+        CONSTRAINT_MESSAGES.put("uq_ddr_pending", "Zaten değerlendirilmeyi bekleyen bir silme talebiniz var.");
+        CONSTRAINT_MESSAGES.put("ck_milestone_file_size", "Dosya en fazla 20 MB olabilir.");
     }
 
     @ExceptionHandler(ApiException.class)
