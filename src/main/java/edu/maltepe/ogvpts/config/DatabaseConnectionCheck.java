@@ -22,7 +22,14 @@ public class DatabaseConnectionCheck implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) throws Exception {
-        Map<String, Object> result = healthService.check();
+        Map<String, Object> result;
+        try {
+            result = healthService.check();
+        } catch (RuntimeException e) {
+            log.error("Veritabanı kontrolü başarısız. Tablolar eksikse SSMS'te db/002_eksik_gereksinimler.sql "
+                    + "göç betiğini çalıştırın (bkz. docs/kurulum.md). Ayrıntı: {}", e.getMessage());
+            throw e;
+        }
         log.info("Veritabanı bağlantısı başarılı: {} ({})", result.get("database"), result.get("server"));
         log.info("Tablo kayıt sayıları: {}", result.get("tables"));
     }

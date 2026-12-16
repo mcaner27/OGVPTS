@@ -24,4 +24,9 @@ public interface NotificationRepository extends JpaRepository<Notification, Inte
     /** Aynı hatırlatmanın iki kez gönderilmesini önlemek için. */
     @Query("select case when count(n) > 0 then true else false end from Notification n where n.user.id = :userId and n.type = :type and n.message = :message")
     boolean exists(@Param("userId") Integer userId, @Param("type") String type, @Param("message") String message);
+
+    /** NFR-03: anonimleştirilen kullanıcının bildirimleri (kişisel veri içerir) silinir. */
+    @Modifying
+    @Query("delete from Notification n where n.user.id = :userId")
+    int deleteByUser(@Param("userId") Integer userId);
 }

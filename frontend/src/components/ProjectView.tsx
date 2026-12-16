@@ -3,7 +3,7 @@
  * Hem öğrenci (Projem) hem danışman/yönetici (Projeler → ayrıntı) bu bileşeni kullanır.
  *
  * Yetkiye göre farklı kontroller gösterilir:
- *   canEdit    → öğrenci: aşama durumu değiştirme, aşama ekleme/silme (FR-06)
+ *   canEdit    → öğrenci: aşama durumu değiştirme, aşama ekleme/silme, dosya ekleme (FR-06)
  *   canComment → danışman: yorum yazma (FR-07)
  * (Sunucu da aynı kuralları ayrıca denetler.)
  */
@@ -13,6 +13,7 @@ import { projectApi } from '../api/endpoints'
 import type { Project, ProjectStatus } from '../api/types'
 import { useAction } from '../hooks/useApi'
 import ErrorAlert from './ErrorAlert'
+import MilestoneFiles from './MilestoneFiles'
 import StatusBadge from './StatusBadge'
 import { daysUntil, formatDate, formatDateTime, projectStatus } from '../utils/format'
 
@@ -134,6 +135,7 @@ export default function ProjectView({ project, onChange, canEdit = false, canCom
                         <StatusBadge badge={projectStatus[m.status]} />
                       )}
                     </div>
+                    <MilestoneFiles milestone={m} canEdit={canEdit} onChange={onChange} />
                   </li>
                 )
               })}

@@ -6,6 +6,7 @@ import edu.maltepe.ogvpts.dto.AuthDtos.LoginResponse;
 import edu.maltepe.ogvpts.dto.AuthDtos.MeResponse;
 import edu.maltepe.ogvpts.dto.AuthDtos.RegisterRequest;
 import edu.maltepe.ogvpts.dto.AuthDtos.RegistrationInfo;
+import edu.maltepe.ogvpts.dto.PrivacyDtos.DeletionRequestResponse;
 import edu.maltepe.ogvpts.security.CurrentUserProvider;
 import edu.maltepe.ogvpts.service.AuthService;
 import edu.maltepe.ogvpts.service.PrivacyService;
@@ -69,8 +70,15 @@ public class AuthController {
 
     @PostMapping("/me/data-deletion-request")
     @Operation(summary = "KVKK: kişisel verilerin silinmesini talep et (NFR-03)")
-    public ResponseEntity<Void> dataDeletionRequest() {
-        privacyService.requestDataDeletion(currentUser.get());
-        return ResponseEntity.accepted().build();
+    public ResponseEntity<DeletionRequestResponse> dataDeletionRequest() {
+        return ResponseEntity.status(201).body(privacyService.requestDataDeletion(currentUser.get()));
+    }
+
+    @GetMapping("/me/data-deletion-request")
+    @Operation(summary = "KVKK: son silme talebimin durumu (yoksa 204)")
+    public ResponseEntity<DeletionRequestResponse> myDataDeletionRequest() {
+        return privacyService.myLatest(currentUser.get())
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 }

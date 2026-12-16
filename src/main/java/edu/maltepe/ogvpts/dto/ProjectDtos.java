@@ -39,7 +39,13 @@ public final class ProjectDtos {
     public record CommentRequest(@NotBlank(message = "Yorum boş olamaz.") String body) {
     }
 
-    public record MilestoneResponse(Integer id, String title, LocalDate dueDate, ProjectStatus status) {
+    /** FR-06: aşamaya yüklenmiş dosya. */
+    public record MilestoneFileResponse(Integer id, String fileName, Integer fileSizeKb,
+                                        String uploadedByName, LocalDateTime uploadedAt) {
+    }
+
+    public record MilestoneResponse(Integer id, String title, LocalDate dueDate, ProjectStatus status,
+                                    List<MilestoneFileResponse> files) {
     }
 
     public record CommentResponse(Integer id, String authorName, String body, LocalDateTime createdAt) {

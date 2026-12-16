@@ -183,6 +183,32 @@ CREATE TABLE notifications (
 );
 GO
 
+-- ---------- Aşama dosyaları (FR-06) — göç 002 ----------
+CREATE TABLE milestone_files (
+    id           INT IDENTITY(1,1) PRIMARY KEY,
+    milestone_id INT NOT NULL REFERENCES project_milestones(id) ON DELETE CASCADE,
+    uploaded_by  INT NOT NULL REFERENCES users(id),
+    file_name    NVARCHAR(255) NOT NULL,
+    file_path    NVARCHAR(500) NOT NULL,
+    file_size_kb INT NOT NULL CONSTRAINT ck_milestone_file_size CHECK (file_size_kb <= 20480),
+    uploaded_at  DATETIME2 NOT NULL DEFAULT SYSDATETIME()
+);
+GO
+
+-- ---------- KVKK veri silme talepleri (NFR-03) — göç 002 ----------
+CREATE TABLE data_deletion_requests (
+    id           INT IDENTITY(1,1) PRIMARY KEY,
+    user_id      INT NOT NULL REFERENCES users(id),
+    status       NVARCHAR(20) NOT NULL DEFAULT 'beklemede'
+                 CONSTRAINT ck_ddr_status CHECK (status IN ('beklemede','tamamlandi','reddedildi')),
+    requested_at DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
+    processed_at DATETIME2 NULL,
+    processed_by INT NULL REFERENCES users(id),
+    admin_note   NVARCHAR(500) NULL
+);
+CREATE UNIQUE INDEX uq_ddr_pending ON data_deletion_requests(user_id) WHERE status = 'beklemede';
+GO
+
 -- Kontrol: oluşturulan tabloları listele (ekran görüntüsü için)
 SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_NAME;
 GO

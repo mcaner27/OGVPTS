@@ -10,10 +10,15 @@ import edu.maltepe.ogvpts.dto.ProjectDtos.UpdateProjectRequest;
 import edu.maltepe.ogvpts.security.CurrentUser;
 import edu.maltepe.ogvpts.security.CurrentUserProvider;
 import edu.maltepe.ogvpts.service.ProjectService;
+import edu.maltepe.ogvpts.service.TaskService.DownloadedFile;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,8 +28,12 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.nio.charset.StandardCharsets;
 
 import java.util.List;
 
@@ -91,6 +100,29 @@ public class ProjectController {
     @Operation(summary = "Aşamayı sil (en az bir aşama kalmalı)")
     public ProjectResponse deleteMilestone(@PathVariable Integer id) {
         return projectService.deleteMilestone(currentUser.get(), id);
+    }
+
+    @PostMapping(value = "/milestones/{id}/files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Aşamaya dosya yükle (FR-06): pdf, doc, docx, zip, pptx; en fazla 20 MB")
+    public ProjectResponse uploadMilestoneFile(@PathVariable Integer id, @RequestParam("file") MultipartFile file) {
+        return projectService.uploadMilestoneFile(currentUser.get(), id, file);
+    }
+
+    @GetMapping("/milestone-files/{id}")
+    @Operation(summary = "Aşama dosyasını indir (FR-06)")
+    public ResponseEntity<Resource> downloadMilestoneFile(@PathVariable Integer id) {
+        DownloadedFile f = projectService.downloadMilestoneFile(currentUser.get(), id);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(f.fileName(), StandardCharsets.UTF_8).build().toString())
+                .body(f.resource());
+    }
+
+    @DeleteMapping("/milestone-files/{id}")
+    @Operation(summary = "Aşama dosyasını sil (grubun öğrencileri)")
+    public ProjectResponse deleteMilestoneFile(@PathVariable Integer id) {
+        return projectService.deleteMilestoneFile(currentUser.get(), id);
     }
 
     @PostMapping("/projects/{id}/comments")

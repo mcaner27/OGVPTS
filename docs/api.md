@@ -74,6 +74,7 @@ Bütün hatalar aynı yapıda döner ([RFC 9457 Problem Details](https://www.rfc
 | 409 | `INVALID_STATUS`, `CANCEL_TOO_LATE`, `NOT_STARTED` | Durum makinesine aykırı geçiş; 24 saatten az kala iptal (BR-03); başlamamış görüşmeyi tamamlama |
 | 409 | `NOT_LATEST`, `ALREADY_REVIEWED`, `TASK_APPROVED` | Eski teslime geri bildirim, ikinci geri bildirim, onaylı göreve yeni teslim |
 | 409 | `ADVISOR_QUOTA_FULL` | Danışman kontenjanı dolu (FR-10); `force: true` ile yine de atanabilir |
+| 409 | `DELETION_PENDING`, `ADVISOR_HAS_GROUPS`, `LAST_ADMIN` | KVKK: bekleyen talep zaten var; grupları olan danışman veya son yönetici anonimleştirilemez |
 | 409 | `EMAIL_EXISTS`, `LAST_MILESTONE` | E-posta zaten kayıtlı (kayıt veya kullanıcı ekleme); projenin son aşaması silinemez |
 | 409 | `DB_CONSTRAINT` | Veritabanı kısıtı (UNIQUE/CHECK/tetikleyici) devreye girdi; mesaj Türkçeye çevrilir |
 | 413 | `FILE_TOO_LARGE` | Dosya 20 MB'tan büyük (FR-06, FR-14) |
@@ -91,7 +92,8 @@ Rol sütunu: **Ö** öğrenci, **D** danışman, **Y** yönetici, **herkes** gir
 | `GET` | `/api/auth/registration-info` | herkes | | `{ enabled, allowedDomains }`: kayıt açık mı, hangi alan adları kabul ediliyor |
 | `GET` | `/api/auth/me` | Ö D Y | | Oturumdaki kullanıcı, grubu ve danışmanı |
 | `PUT` | `/api/auth/password` | Ö D Y | `{ currentPassword, newPassword }` | Şifre değiştir (en az 8 karakter) |
-| `POST` | `/api/me/data-deletion-request` | Ö D Y | | KVKK veri silme talebi; yöneticilere bildirim gider (NFR-03) |
+| `POST` | `/api/me/data-deletion-request` | Ö D Y | | KVKK veri silme talebi; `201` ve talep kaydı döner, yöneticilere bildirim gider (NFR-03) |
+| `GET` | `/api/me/data-deletion-request` | Ö D Y | | Son talebimin durumu (`BEKLEMEDE`, `TAMAMLANDI`, `REDDEDILDI`); hiç yoksa `204` |
 
 ### Grup
 
@@ -114,7 +116,10 @@ Rol sütunu: **Ö** öğrenci, **D** danışman, **Y** yönetici, **herkes** gir
 | `PUT` | `/api/projects/{id}` | Ö | `{ title, description }` | Başlık/açıklama güncelle |
 | `POST` | `/api/projects/{id}/milestones` | Ö | `{ title, dueDate }` | Aşama ekle |
 | `PATCH` | `/api/milestones/{id}/status` | Ö | `{ status }` | İlerleme güncelleme (FR-06). Aşama durumu: `BASLAMADI`, `DEVAM_EDIYOR`, `TAMAMLANDI`. Proje durumu aşamalardan hesaplanır |
-| `DELETE` | `/api/milestones/{id}` | Ö | | Aşama sil (son aşama silinemez) |
+| `DELETE` | `/api/milestones/{id}` | Ö | | Aşama sil (son aşama silinemez; dosyaları da silinir) |
+| `POST` | `/api/milestones/{id}/files` | Ö | `multipart/form-data`, alan adı `file` | Aşamaya dosya ekle (FR-06): pdf, doc, docx, zip, pptx; en fazla 20 MB. Danışmana bildirim gider |
+| `GET` | `/api/milestone-files/{id}` | Ö D Y | | Aşama dosyasını indir |
+| `DELETE` | `/api/milestone-files/{id}` | Ö | | Aşama dosyasını sil |
 | `POST` | `/api/projects/{id}/comments` | D | `{ body }` | Danışman yorumu; gruba bildirim gider (FR-07) |
 
 ### Müsaitlik ve görüşmeler
@@ -196,16 +201,15 @@ Aynı hatırlatma bir kişiye iki kez gönderilmez.
 | `PUT` | `/api/admin/groups/{id}/advisor` | `{ advisorId, force }` | Grup–danışman eşleştirmesi; her grubun tek sorumlu danışmanı olur (FR-10, BR-01). Kontenjan doluysa `409 ADVISOR_QUOTA_FULL`; `force: true` ile yine de atanır |
 | `GET` | `/api/admin/reports?from=&to=` | | Dönem raporu: danışman başına görüşmeler (durumlara göre), proje durum dağılımı (FR-11) |
 | `GET` | `/api/admin/reports/excel?from=&to=` | | Aynı rapor `.xlsx` olarak |
+| `GET` | `/api/admin/data-deletion-requests` | | KVKK talepleri, bekleyenler en üstte (NFR-03) |
+| `POST` | `/api/admin/data-deletion-requests/{id}/process` | `{ approve, note }` | `approve: true` → kullanıcı **anonimleştirilir** (ad, e-posta, şifre, bildirimler, grup üyeliği silinir; giriş yapılamaz). `false` → reddedilir, `note` gerekçe olarak kullanıcıya bildirilir |
+| `POST` | `/api/admin/backup` | | Veritabanı yedeğini hemen al (NFR-06); `{ file }` döner |
 
 ### Sağlık kontrolü
 
 | Yöntem | Yol | Rol | Açıklama |
 |---|---|---|---|
-| `GET` | `/api/health/db` | herkes | Veritabanı bağlantısı ve 13 tablonun modellerle eşleşmesi |
-
-## Bilinen sınırlama
-
-**FR-06'daki "aşamaya dosya ekleme"** için şemada bir tablo yok (`project_milestones` yalnızca başlık, tarih ve durum tutar). Şemayı değiştirmemek için proje dosyaları, danışmanın açtığı bir **görev** üzerinden teslim olarak yüklenir (FR-14); böylece sürüm geçmişi ve geri bildirim de korunur. İleride `milestone_files` tablosu eklenerek doğrudan aşamaya bağlanabilir.
+| `GET` | `/api/health/db` | herkes | Veritabanı bağlantısı ve 15 tablonun modellerle eşleşmesi. Çalışma süresi izleme (NFR-05) bu adrese bakar |
 
 ---
 

@@ -36,7 +36,9 @@ public class DatabaseHealthService {
                                  TaskRepository tasks,
                                  SubmissionRepository submissions,
                                  FeedbackRepository feedback,
-                                 NotificationRepository notifications) {
+                                 NotificationRepository notifications,
+                                 MilestoneFileRepository milestoneFiles,
+                                 DataDeletionRequestRepository deletionRequests) {
         this.dataSource = dataSource;
         repositories.put("users", users);
         repositories.put("project_groups", projectGroups);
@@ -51,6 +53,8 @@ public class DatabaseHealthService {
         repositories.put("submissions", submissions);
         repositories.put("feedback", feedback);
         repositories.put("notifications", notifications);
+        repositories.put("milestone_files", milestoneFiles);              // göç 002
+        repositories.put("data_deletion_requests", deletionRequests);     // göç 002
     }
 
     @Transactional(readOnly = true)

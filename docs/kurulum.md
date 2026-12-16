@@ -20,7 +20,14 @@ IntelliJ'de *File → Open* ile klasörü aç. `pom.xml` algılanınca Maven ba�
 
 1. SSMS ile `localhost` sunucusuna bağlan.
 2. *Yeni Sorgu* aç, `ogvpts_schema_sqlserver.sql` dosyasının tamamını yapıştır ve **F5** ile çalıştır.
-3. `OGVPTS` veritabanı ve 13 tablo oluşur.
+3. `OGVPTS` veritabanı ve 15 tablo oluşur.
+
+**Veritabanını daha önce kurduysan** (2 Aralık 2026'dan önceki sürüm, 13 tablo), şema betiğini tekrar çalıştırma; bunun yerine yalnızca göç betiğini çalıştır:
+
+1. SSMS'te *Yeni Sorgu* aç, `db/002_eksik_gereksinimler.sql` dosyasının tamamını yapıştır ve **F5**.
+2. Sonuçta `milestone_files` ve `data_deletion_requests` tabloları listelenmeli.
+
+Betik mevcut verilere dokunmaz ve uygulama kullanıcısına gece yedeği için yetki verir. İki kez çalıştırılırsa hata vermez.
 
 ## 3. SQL Server'da TCP/IP'yi aç
 
@@ -160,7 +167,85 @@ Ardından **http://localhost:8080** adresi doğrudan arayüzü açar. `src/main/
 | `ogvpts.registration.allowed-domains` (`REGISTRATION_DOMAINS`) | `st.maltepe.edu.tr` | Kayıtta kabul edilen e-posta alan adları, virgülle ayrılır; boş bırakılırsa hepsi |
 | `ogvpts.advisor.max-groups` | `8` | Bir danışmana atanabilecek en fazla grup (FR-10) |
 | `ogvpts.meeting.cancel-min-hours` | `24` | Onaylı görüşmenin en geç kaç saat önce iptal edilebileceği (BR-03) |
-| `ogvpts.mail.enabled` (`MAIL_ENABLED`) | `false` | `true` + `spring.mail.*` ayarlarıyla bildirimler e-posta olarak da gönderilir |
+| `ogvpts.mail.enabled` (`MAIL_ENABLED`) | `false` | `true` + `spring.mail.*` ayarlarıyla bildirimler e-posta olarak da gönderilir (bkz. aşağıda) |
+| `ogvpts.backup.enabled` (`BACKUP_ENABLED`) | `true` | Gece otomatik veritabanı yedeği (NFR-06) |
+| `ogvpts.backup.cron` (`BACKUP_CRON`) | `0 0 2 * * *` | Yedek saati (saniye dakika saat gün ay haftanın-günü), İstanbul saatiyle |
+| `ogvpts.backup.directory` (`BACKUP_DIR`) | boş | Boşsa SQL Server'ın varsayılan yedek klasörü |
+
+## E-posta bildirimleri (FR-08)
+
+Bildirimler her zaman uygulama içinde görünür. Ayrıca e-postayla gitmeleri için `application-local.properties` dosyasına bir SMTP hesabı yaz. Örnek, Outlook/Hotmail hesabıyla:
+
+```properties
+ogvpts.mail.enabled=true
+ogvpts.mail.from=adresin@hotmail.com
+spring.mail.host=smtp-mail.outlook.com
+spring.mail.port=587
+spring.mail.username=adresin@hotmail.com
+spring.mail.password=uygulama-sifresi
+spring.mail.properties.mail.smtp.auth=true
+spring.mail.properties.mail.smtp.starttls.enable=true
+```
+
+Gmail için `smtp.gmail.com` adresini ve hesabın *Güvenlik → Uygulama şifreleri* bölümünden alınan şifreyi kullan; normal şifre çalışmaz. Bu dosya git'e gönderilmez.
+
+## HTTPS ile çalıştırma (NFR-02)
+
+Yerelde HTTPS için kendi imzaladığın bir geliştirme sertifikası yeterli. Proje klasöründe bir kez çalıştır (`keytool` JDK ile gelir):
+
+```bash
+keytool -genkeypair -alias ogvpts -keyalg RSA -keysize 2048 -validity 365 -storetype PKCS12 -keystore ogvpts-dev.p12 -dname "CN=localhost" -ext "SAN=dns:localhost,ip:127.0.0.1"
+```
+
+Komut bir şifre sorar. Ardından IntelliJ'de:
+
+- *Active profiles*: `demo,https`
+- *Environment variables*: `SSL_KEYSTORE_PASSWORD=<verdiğin şifre>`
+
+Uygulama artık **https://localhost:8443** adresinde çalışır. Tarayıcı, sertifikayı kendin imzaladığın için bir kez "güvenli değil" uyarısı gösterir; *Gelişmiş → Devam et* de. Arayüzü geliştirme modunda HTTPS backend'e bağlamak için:
+
+```bash
+cd frontend
+$env:OGVPTS_API="https://localhost:8443"; npm run dev      # PowerShell
+```
+
+`.p12` dosyası gizli anahtar içerdiği için `.gitignore`'da. Gerçek bir sunucuda HTTPS genelde önündeki ters vekil sunucuda (Nginx, IIS) gerçek bir sertifikayla sağlanır; bu profil yerel ve tek sunuculu kurulum içindir.
+
+## Yedekleme ve geri yükleme (NFR-06)
+
+**Otomatik yedek:** Uygulama açıkken her gece 02:00'de veritabanının tam yedeği alınır. Dosya adı haftanın gününe göredir (`OGVPTS_1.bak` = Pazartesi … `OGVPTS_7.bak` = Pazar), bu yüzden her zaman son 7 günün yedeği durur. Dosyalar SQL Server'ın yedek klasörüne yazılır; yeri SSMS'te sunucuya sağ tık → *Properties → Database Settings → Backup* alanında görünür. Yönetici ekranındaki **KVKK / Yedek → Şimdi yedekle** düğmesi aynı yedeği hemen alır. Yedek almak için göç 002'deki yetki gerekir.
+
+**Geri yükleme (test ortamında deneme):** Yedeği ayrı bir veritabanına açıp verilerin eksiksiz geldiğini kontrol et; asıl veritabanına dokunulmaz:
+
+```sql
+-- Yedekteki dosya adlarını gör
+RESTORE FILELISTONLY FROM DISK = N'OGVPTS_3.bak';
+
+-- OGVPTS_TEST adıyla geri yükle (MOVE yollarını kendi veri klasörüne göre düzenle)
+RESTORE DATABASE OGVPTS_TEST FROM DISK = N'OGVPTS_3.bak'
+WITH MOVE N'OGVPTS'     TO N'C:\Program Files\Microsoft SQL Server\MSSQL17.MSSQLSERVER\MSSQL\DATA\OGVPTS_TEST.mdf',
+     MOVE N'OGVPTS_log' TO N'C:\Program Files\Microsoft SQL Server\MSSQL17.MSSQLSERVER\MSSQL\DATA\OGVPTS_TEST_log.ldf',
+     RECOVERY;
+
+-- Kayıt sayılarını karşılaştır
+SELECT (SELECT COUNT(*) FROM OGVPTS.dbo.users) AS asil, (SELECT COUNT(*) FROM OGVPTS_TEST.dbo.users) AS yedek;
+```
+
+Asıl veritabanını yedekten dönmek gerekirse uygulamayı durdur ve aynı komutu `RESTORE DATABASE OGVPTS … WITH REPLACE` ile çalıştır. Teslim dosyaları veritabanında değil `uploads/` klasöründe olduğu için o klasörü de ayrıca yedekle.
+
+## Performans testi (NFR-01)
+
+Gereksinim: 100 eşzamanlı kullanıcıda sayfa yanıt süresi ortalama 3 saniyenin altında. Test betiği `perf/k6-yuk-testi.js`:
+
+1. [k6](https://k6.io)'yı kur: `winget install k6 --source winget`
+2. Backend'i `demo` profiliyle başlat.
+3. Proje klasöründe `k6 run perf/k6-yuk-testi.js` komutunu çalıştır.
+
+Betik 30 saniyede 100 kullanıcıya çıkar, 1 dakika bu yükte kalır. Her kullanıcı giriş yapıp panel, bildirim, randevu ve görev isteklerini tekrarlar. Sonuçta `http_req_duration` satırındaki `avg` ve `p(95)` değerleri 3 saniyenin altındaysa eşikler ✓ olarak işaretlenir. Bu çıktının ekran görüntüsü NFR-01'in test kanıtıdır.
+
+## Çalışma süresi izleme (NFR-05)
+
+%99 çalışma süresi ancak uygulama sürekli açık bir sunucuya kurulunca ölçülebilir. Kurulduğunda [UptimeRobot](https://uptimerobot.com) gibi ücretsiz bir izleme servisine `https://<sunucu>/api/health/db` adresi eklenir; servis 5 dakikada bir kontrol eder ve aylık çalışma yüzdesini raporlar. Bu adres veritabanına da bağlandığı için yalnızca uygulamanın değil veritabanının da ayakta olduğunu ölçer.
 
 ## Sorun giderme
 
@@ -180,3 +265,6 @@ Geliştirme sırasında karşılaşılan hatalar ve çözümleri:
 | `npm` komutu bulunamıyor / `Vite requires Node.js version …` | Node.js yok veya eski | Node.js 22 LTS kur, terminali kapatıp aç |
 | Arayüz açılıyor ama girişte *"E-posta veya şifre hatalı"* | Demo verisi eklenmemiş | Backend konsolunda *Demo verisi oluşturuldu* satırını ara; yoksa `demo` profilini kontrol et |
 | Teslim yüklerken *"Dosya en fazla 20 MB olabilir"* | Dosya büyük | Gereksinim gereği sınır 20 MB (FR-06) |
+| Açılışta *"Veritabanı kontrolü başarısız … göç betiğini çalıştırın"* ve `Invalid object name 'milestone_files'` | Göç 002 çalıştırılmamış | SSMS'te `db/002_eksik_gereksinimler.sql` (bkz. 2. adım) |
+| *Şimdi yedekle* → `BACKUP DATABASE permission denied` | Yedek yetkisi yok | Göç 002'yi çalıştır (`db_backupoperator`) |
+| HTTPS profilinde `Could not resolve placeholder 'SSL_KEYSTORE_PASSWORD'` | Ortam değişkeni yok | Çalıştırma yapılandırmasına `SSL_KEYSTORE_PASSWORD` ekle |

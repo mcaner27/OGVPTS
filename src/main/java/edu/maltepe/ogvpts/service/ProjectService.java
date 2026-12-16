@@ -4,27 +4,35 @@ import edu.maltepe.ogvpts.common.ApiException;
 import edu.maltepe.ogvpts.dto.ProjectDtos.CommentRequest;
 import edu.maltepe.ogvpts.dto.ProjectDtos.CommentResponse;
 import edu.maltepe.ogvpts.dto.ProjectDtos.CreateProjectRequest;
+import edu.maltepe.ogvpts.dto.ProjectDtos.MilestoneFileResponse;
 import edu.maltepe.ogvpts.dto.ProjectDtos.MilestoneRequest;
 import edu.maltepe.ogvpts.dto.ProjectDtos.MilestoneResponse;
 import edu.maltepe.ogvpts.dto.ProjectDtos.ProjectResponse;
 import edu.maltepe.ogvpts.dto.ProjectDtos.ProjectSummary;
 import edu.maltepe.ogvpts.dto.ProjectDtos.UpdateProjectRequest;
+import edu.maltepe.ogvpts.model.MilestoneFile;
 import edu.maltepe.ogvpts.model.Project;
 import edu.maltepe.ogvpts.model.ProjectComment;
 import edu.maltepe.ogvpts.model.ProjectGroup;
 import edu.maltepe.ogvpts.model.ProjectMilestone;
 import edu.maltepe.ogvpts.model.enums.ProjectStatus;
+import edu.maltepe.ogvpts.repository.MilestoneFileRepository;
 import edu.maltepe.ogvpts.repository.ProjectCommentRepository;
 import edu.maltepe.ogvpts.repository.ProjectMilestoneRepository;
 import edu.maltepe.ogvpts.repository.ProjectRepository;
 import edu.maltepe.ogvpts.repository.UserRepository;
 import edu.maltepe.ogvpts.security.CurrentUser;
+import edu.maltepe.ogvpts.service.TaskService.DownloadedFile;
+import edu.maltepe.ogvpts.storage.FileStorageService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /** FR-05 (proje + aşamalar), FR-06 (ilerleme güncelleme), FR-07 (danışman yorumu). */
 @Service
@@ -36,16 +44,21 @@ public class ProjectService {
     private final UserRepository users;
     private final AccessGuard guard;
     private final NotificationService notifications;
+    private final MilestoneFileRepository milestoneFiles;
+    private final FileStorageService storage;
 
     public ProjectService(ProjectRepository projects, ProjectMilestoneRepository milestones,
                           ProjectCommentRepository comments, UserRepository users,
-                          AccessGuard guard, NotificationService notifications) {
+                          AccessGuard guard, NotificationService notifications,
+                          MilestoneFileRepository milestoneFiles, FileStorageService storage) {
         this.projects = projects;
         this.milestones = milestones;
         this.comments = comments;
         this.users = users;
         this.guard = guard;
         this.notifications = notifications;
+        this.milestoneFiles = milestoneFiles;
+        this.storage = storage;
     }
 
     @Transactional
@@ -149,6 +162,52 @@ public class ProjectService {
         return toResponse(p);
     }
 
+    /**
+     * FR-06: aşamaya dosya yükleme. Yalnızca grubun öğrencileri yükleyebilir;
+     * dosya türü ve boyutu (en fazla 20 MB) FileStorageService'te kontrol edilir. Danışmana bildirim gider.
+     */
+    @Transactional
+    public ProjectResponse uploadMilestoneFile(CurrentUser cu, Integer milestoneId, MultipartFile file) {
+        ProjectMilestone m = milestones.findById(milestoneId).orElseThrow(() -> ApiException.notFound("Aşama"));
+        Project p = m.getProject();
+        guard.requireMember(p.getGroup(), cu);
+        String path = storage.storeMilestoneFile(m.getId(), file);
+        MilestoneFile f = new MilestoneFile();
+        f.setMilestone(m);
+        f.setUploadedBy(users.getReferenceById(cu.id()));
+        f.setFileName(file.getOriginalFilename() == null ? "dosya" : file.getOriginalFilename());
+        f.setFilePath(path);
+        f.setFileSizeKb((int) Math.max(1, Math.ceil(file.getSize() / 1024.0)));
+        milestoneFiles.saveAndFlush(f);
+        ProjectGroup group = p.getGroup();
+        if (group.getAdvisor() != null) {
+            notifications.notify(group.getAdvisor(), "PROJE",
+                    "\"" + group.getName() + "\" grubu \"" + m.getTitle() + "\" aşamasına dosya yükledi: " + f.getFileName());
+        }
+        return toResponse(p);
+    }
+
+    /** FR-06: aşama dosyasını indir — grubun öğrencileri, danışmanı ve yönetici. */
+    @Transactional(readOnly = true)
+    public DownloadedFile downloadMilestoneFile(CurrentUser cu, Integer fileId) {
+        MilestoneFile f = milestoneFiles.findById(fileId).orElseThrow(() -> ApiException.notFound("Dosya"));
+        guard.requireCanView(f.getMilestone().getProject().getGroup(), cu);
+        return new DownloadedFile(storage.load(f.getFilePath()), f.getFileName());
+    }
+
+    /** FR-06: yanlış yüklenen dosyayı sil — yalnızca grubun öğrencileri. */
+    @Transactional
+    public ProjectResponse deleteMilestoneFile(CurrentUser cu, Integer fileId) {
+        MilestoneFile f = milestoneFiles.findById(fileId).orElseThrow(() -> ApiException.notFound("Dosya"));
+        Project p = f.getMilestone().getProject();
+        guard.requireMember(p.getGroup(), cu);
+        String path = f.getFilePath();
+        milestoneFiles.delete(f);
+        milestoneFiles.flush();
+        storage.delete(path);
+        return toResponse(p);
+    }
+
     /** FR-07: danışman yorumu; öğrencilere bildirim gider. */
     @Transactional
     public ProjectResponse addComment(CurrentUser cu, Integer projectId, CommentRequest req) {
@@ -200,11 +259,17 @@ public class ProjectService {
 
     private ProjectResponse toResponse(Project p) {
         List<ProjectMilestone> ms = milestones.findByProject(p.getId());
+        // FR-06: projenin tüm dosyalarını tek sorguda alıp aşamalara dağıt
+        Map<Integer, List<MilestoneFileResponse>> filesByMilestone = milestoneFiles.findByProject(p.getId()).stream()
+                .collect(Collectors.groupingBy(f -> f.getMilestone().getId(),
+                        Collectors.mapping(f -> new MilestoneFileResponse(f.getId(), f.getFileName(), f.getFileSizeKb(),
+                                f.getUploadedBy().getFullName(), f.getUploadedAt()), Collectors.toList())));
         ProjectGroup g = p.getGroup();
         return new ProjectResponse(p.getId(), g.getId(), g.getName(),
                 g.getAdvisor() == null ? null : g.getAdvisor().getFullName(),
                 p.getTitle(), p.getDescription(), p.getStatus(), p.getCreatedAt(), progress(ms),
-                ms.stream().map(m -> new MilestoneResponse(m.getId(), m.getTitle(), m.getDueDate(), m.getStatus())).toList(),
+                ms.stream().map(m -> new MilestoneResponse(m.getId(), m.getTitle(), m.getDueDate(), m.getStatus(),
+                        filesByMilestone.getOrDefault(m.getId(), List.of()))).toList(),
                 comments.findByProject(p.getId()).stream()
                         .map(c -> new CommentResponse(c.getId(), c.getAuthor().getFullName(), c.getBody(), c.getCreatedAt()))
                         .toList());

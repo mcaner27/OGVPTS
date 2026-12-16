@@ -34,6 +34,7 @@ const MENUS: Record<UserRole, MenuItem[]> = {
     { to: '/yonetim/eslestirme', label: 'Eşleştirme', icon: 'diagram-3' },
     { to: '/yonetim/kullanicilar', label: 'Kullanıcılar', icon: 'person-gear' },
     { to: '/yonetim/raporlar', label: 'Raporlar', icon: 'bar-chart' },
+    { to: '/yonetim/kvkk', label: 'KVKK / Yedek', icon: 'shield-lock' },
   ],
 }
 
