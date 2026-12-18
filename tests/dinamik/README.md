@@ -1,6 +1,6 @@
 # Dinamik (kara kutu) sistem testleri
 
-`dinamik-testler.mjs`, çalışan uygulamaya gerçek HTTP istekleri göndererek **90 test durumunu** otomatik koşturur. Gereksinimler: FR-01…FR-16, BR-01…BR-04, NFR-01/02/03.
+`dinamik-testler.mjs`, çalışan uygulamaya gerçek HTTP istekleri göndererek **92 test durumunu** otomatik koşturur. Gereksinimler: FR-01…FR-16, BR-01…BR-04, NFR-01/02/03.
 
 Testler şu ISTQB tekniklerine göre tasarlandı:
 

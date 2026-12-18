@@ -5,10 +5,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.util.LinkedHashMap;
@@ -95,6 +97,27 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleUploadSize(MaxUploadSizeExceededException ex) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.PAYLOAD_TOO_LARGE, "Dosya en fazla 20 MB olabilir.");
         pd.setProperty("code", "FILE_TOO_LARGE");
+        return pd;
+    }
+
+    /**
+     * Adresteki parametre beklenen tipte değil (ör. /api/submissions/abc/feedback, sayı yerine yazı).
+     * Dinamik testte (TC-72) bulundu: önceden aşağıdaki genel yakalayıcıya düşüp 500 dönüyordu (BUG-01).
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ProblemDetail handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
+                "Geçersiz değer: '" + ex.getName() + "' alanı için \"" + ex.getValue() + "\" kabul edilmiyor.");
+        pd.setProperty("code", "BAD_REQUEST");
+        return pd;
+    }
+
+    /** İstek gövdesi okunamadı: bozuk JSON veya tanımsız seçenek (ör. decision: "BELKI"). Önceden 500 dönüyordu (BUG-01). */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ProblemDetail handleUnreadable(HttpMessageNotReadableException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
+                "İstek gövdesi okunamadı; alanların biçimini kontrol edin.");
+        pd.setProperty("code", "BAD_REQUEST");
         return pd;
     }
 

@@ -366,30 +366,39 @@ async function main() {
   r = await api('POST', '/api/tasks', { token: d2.token, body: { groupId: grupA, title: 'Yetkisiz', dueDate: tarih(3) } })
   kaydet('TC-70', 'FR-16', 'KT', 'Sorumlu olmayan danışman gruba görev atayamaz', 'danışman 2 → A grubu', { status: 403 }, r)
   r = await api('POST', `/api/tasks/${gorev}/submissions`, { token: s1.token, form: dosya('teslim-v1.pdf', 2048) })
-  const tes1 = r.json?.id
+  const tes1 = r.json?.submissions?.[0]?.id
   kaydet('TC-71', 'FR-14', 'DS', 'Öğrenci teslim yükler (1. sürüm, zamanında)', 'teslim-v1.pdf',
-    { status: '2xx', kosul: (x) => x.json.versionNo === 1 && x.json.late === false, kosulAciklama: 'sürüm 1, late=false' }, r)
+    { status: '2xx', kosul: (x) => x.json.submissions[0].versionNo === 1 && x.json.submissions[0].late === false && x.json.task.status === 'TESLIM_EDILDI',
+      kosulAciklama: 'sürüm 1, late=false, görev TESLIM_EDILDI' }, r)
   r = await api('POST', `/api/submissions/${tes1}/feedback`, { token: d1.token, body: { decision: 'DUZELTME', comment: '' } })
   kaydet('TC-72', 'FR-15', 'DS', 'Açıklamasız düzeltme isteği reddedilir', 'DUZELTME, yorum boş', { status: 400 }, r)
   r = await api('POST', `/api/submissions/${tes1}/feedback`, { token: d1.token, body: { decision: 'DUZELTME', comment: 'Kaynakça eksik.' } })
-  kaydet('TC-73', 'FR-15', 'DG', 'TESLIM_EDILDI → DUZELTME_ISTENDI', 'DUZELTME + yorum', { status: '2xx' }, r)
+  kaydet('TC-73', 'FR-15', 'DG', 'TESLIM_EDILDI → DUZELTME_ISTENDI', 'DUZELTME + yorum',
+    { status: '2xx', kosul: (x) => x.json.task.status === 'DUZELTME_ISTENDI', kosulAciklama: 'görev DUZELTME_ISTENDI' }, r)
   r = await api('POST', `/api/submissions/${tes1}/feedback`, { token: d1.token, body: { decision: 'ONAY' } })
   kaydet('TC-74', 'FR-15', 'DS', 'Aynı teslime ikinci geri bildirim verilemez', '2. geri bildirim', { status: 409, code: 'ALREADY_REVIEWED' }, r)
   r = await api('POST', `/api/tasks/${gorev}/submissions`, { token: s2.token, form: dosya('teslim-v2.pdf', 2048) })
-  const tes2 = r.json?.id
+  const tes2 = r.json?.submissions?.[0]?.id
   kaydet('TC-75', 'FR-14', 'DS', 'Yeni teslim yeni sürüm olur, eski sürüm silinmez', 'teslim-v2.pdf',
-    { status: '2xx', kosul: (x) => x.json.versionNo === 2, kosulAciklama: 'sürüm 2' }, r)
+    { status: '2xx', kosul: (x) => x.json.submissions[0].versionNo === 2 && x.json.submissions.length === 2, kosulAciklama: 'sürüm 2, toplam 2 sürüm' }, r)
   r = await api('GET', `/api/tasks/${gorev}`, { token: s1.token })
   kaydet('TC-76', 'FR-14', 'DS', 'Görev ayrıntısında bütün sürümler listelenir', 'görev ayrıntısı',
     { status: 200, kosul: (x) => x.json.submissions.length === 2, kosulAciklama: '2 teslim sürümü' }, r)
   r = await api('POST', `/api/submissions/${tes1}/feedback`, { token: d1.token, body: { decision: 'ONAY' } })
-  kaydet('TC-77', 'FR-15', 'DS', 'Eski sürüme geri bildirim verilemez', 'sürüm 1e ONAY', { status: 409 }, r)
+  kaydet('TC-77', 'FR-15', 'DS', 'Eski sürüme geri bildirim verilemez', 'sürüm 1e ONAY', { status: 409, code: 'NOT_LATEST' }, r)
   r = await api('POST', `/api/submissions/${tes2}/feedback`, { token: d1.token, body: { decision: 'ONAY' } })
-  kaydet('TC-78', 'FR-15', 'DG', 'TESLIM_EDILDI → ONAYLANDI', 'sürüm 2ye ONAY', { status: '2xx' }, r)
+  kaydet('TC-78', 'FR-15', 'DG', 'TESLIM_EDILDI → ONAYLANDI', 'sürüm 2ye ONAY',
+    { status: '2xx', kosul: (x) => x.json.task.status === 'ONAYLANDI', kosulAciklama: 'görev ONAYLANDI' }, r)
   r = await api('POST', `/api/tasks/${gorev}/submissions`, { token: s1.token, form: dosya('teslim-v3.pdf', 2048) })
   kaydet('TC-79', 'FR-14', 'DG', 'Onaylanmış göreve yeni teslim yapılamaz', 'ONAYLANDI göreve teslim', { status: 409, code: 'TASK_APPROVED' }, r)
   r = await api('GET', `/api/tasks/${gorev}`, { token: s3.token })
   kaydet('TC-80', 'FR-16', 'KT', 'Başka grubun görevi görüntülenemez', 'B grubu öğrencisi → A görevi', { status: 403 }, r)
+
+  // BUG-01 (OGVPTS-87) regresyon: geçersiz istekler 500 değil 400 dönmeli
+  r = await api('POST', '/api/submissions/abc/feedback', { token: d1.token, body: { decision: 'ONAY' } })
+  kaydet('TC-91', 'FR-15', 'DS', 'Sayı olmayan teslim numarası 400 döner (BUG-01)', '/api/submissions/abc/feedback', { status: 400, code: 'BAD_REQUEST' }, r)
+  r = await api('POST', `/api/submissions/${tes2}/feedback`, { token: d1.token, body: { decision: 'BELKI' } })
+  kaydet('TC-92', 'FR-15', 'DS', 'Tanımsız karar değeri 400 döner (BUG-01)', 'decision="BELKI"', { status: 400, code: 'BAD_REQUEST' }, r)
 
   // ================================================================ FR-11 Rapor
   console.log('— FR-11 Raporlama')
