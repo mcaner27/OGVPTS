@@ -380,3 +380,6 @@ src/main/resources/static/
 # NFR-02: yerel HTTPS sertifikası (gizli anahtar içerir)
 *.p12
 *.jks
+
+# Dinamik test sonuçları (yerelde üretilir)
+tests/dinamik/sonuclar/
